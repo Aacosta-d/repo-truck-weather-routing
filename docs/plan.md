@@ -58,7 +58,7 @@ frontend/src/
 ```text
 request:  {origin: Place, destination: Place, departure_local: "2026-12-10T08:00",
            load_lb: int, interval_miles: 10|25|50}
-response: {departure_utc, recommended_route_id: string|null, notice: string|null, routes: Route[]}
+response: {departure_utc, recommended_route_id: string|null, recommendation_reason: string|null, notice: string|null, routes: Route[]}
 Route:    {id, rank, distance_miles, duration_minutes, arrival_utc, average_risk,
            miles_by_risk: Record<Risk, number>, geometry: [lon,lat][], checkpoints: Checkpoint[]}
 Checkpoint: {mile, lat, lon, eta_utc, timezone, risk: Risk, cause: "wind"|"rain"|"snow"|null,

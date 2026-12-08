@@ -1,9 +1,20 @@
 """Route risk totals and the recommendation order."""
 
 from dataclasses import dataclass
+from enum import IntEnum
 from itertools import pairwise
 
 from .risk import Risk
+
+
+class Criterion(IntEnum):
+    """Ranking criteria, most important first."""
+
+    NO_TRAVEL = 0
+    SEVERE = 1
+    HIGH = 2
+    AVERAGE = 3
+    DURATION = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +34,8 @@ class RankInput:
 class Ranking:
     order: list[str]
     recommended_id: str | None
+    decided_by: Criterion | None
+    """What separated first place from second, or None without a runner-up."""
 
 
 def summarize(miles: list[float], risks: list[Risk], total_miles: float) -> RiskSummary:
@@ -41,7 +54,16 @@ def rank(routes: list[RankInput]) -> Ranking:
     ordered = sorted(routes, key=_preference)
     best = ordered[0]
     passable = best.summary.miles_by_risk[Risk.NO_TRAVEL] == 0
-    return Ranking([route.id for route in ordered], best.id if passable else None)
+    return Ranking(
+        order=[route.id for route in ordered],
+        recommended_id=best.id if passable else None,
+        decided_by=_deciding_criterion(best, ordered[1]) if len(ordered) > 1 else None,
+    )
+
+
+def _deciding_criterion(best: RankInput, runner_up: RankInput) -> Criterion:
+    scores = zip(Criterion, _preference(best), _preference(runner_up), strict=True)
+    return next((c for c, a, b in scores if a != b), Criterion.DURATION)
 
 
 def _preference(route: RankInput) -> tuple[float, ...]:

@@ -1,6 +1,6 @@
 import pytest
 
-from trips.domain.ranking import RankInput, RiskSummary, rank, summarize
+from trips.domain.ranking import Criterion, RankInput, RiskSummary, rank, summarize
 from trips.domain.risk import Risk
 
 
@@ -59,3 +59,21 @@ def test_insignificant_differences_do_not_outrank_travel_time():
 def test_no_travel_miles_are_never_rounded_away():
     result = rank([route("tiny", no_travel=0.02), route("severe", severe=50)])
     assert result.recommended_id == "severe"
+
+
+@pytest.mark.parametrize(
+    ("other", "expected"),
+    [
+        (route("b", no_travel=1), Criterion.NO_TRAVEL),
+        (route("b", severe=1), Criterion.SEVERE),
+        (route("b", high=1), Criterion.HIGH),
+        (route("b", average=1), Criterion.AVERAGE),
+        (route("b", duration=101), Criterion.DURATION),
+    ],
+)
+def test_reports_the_criterion_that_decided(other, expected):
+    assert rank([other, route("a")]).decided_by is expected
+
+
+def test_single_route_has_no_deciding_criterion():
+    assert rank([route("a")]).decided_by is None

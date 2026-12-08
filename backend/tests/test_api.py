@@ -85,6 +85,7 @@ def test_trip_response_matches_contract(setup):
     assert response.status_code == 200
     assert body["departure_utc"] == "2027-03-11T14:00:00Z"
     assert body["recommended_route_id"] == "A"
+    assert body["recommendation_reason"] == "Weather risk is equal, and this route is fastest."
     assert body["notice"] is None
     route = body["routes"][0]
     assert (route["rank"], route["distance_miles"], route["duration_minutes"]) == (1, 140.0, 120)
@@ -123,7 +124,8 @@ def test_safer_route_is_ranked_before_faster_route(setup):
 
 def test_nothing_is_recommended_when_every_route_is_impassable(setup):
     setup(lambda cell, when: Weather(60, 70, 0, 0))
-    assert post().json()["recommended_route_id"] is None
+    body = post().json()
+    assert (body["recommended_route_id"], body["recommendation_reason"]) == (None, None)
 
 
 def test_fewer_than_three_routes_adds_a_notice(setup):

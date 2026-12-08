@@ -15,6 +15,7 @@ from rest_framework.views import APIView, exception_handler
 
 from . import services
 from .domain.geometry import simplify
+from .domain.ranking import Criterion, Ranking
 from .domain.risk import Risk
 from .providers.errors import NoRoute, ProviderUnavailable
 from .providers.open_meteo import OpenMeteo
@@ -25,6 +26,15 @@ logger = logging.getLogger(__name__)
 MAX_GEOMETRY_POINTS = 2000
 MAX_CORRIDOR_POINTS = 1000
 DEPARTURE_GRACE = timedelta(minutes=10)
+
+REASONS = {
+    Criterion.NO_TRAVEL: "It avoids the No Travel miles found on the next-best route.",
+    Criterion.SEVERE: "It has the fewest Severe miles.",
+    Criterion.HIGH: "Severe miles are equal, and it has the fewest High miles.",
+    Criterion.AVERAGE: "Severe and High miles are equal, and it has the lowest average risk.",
+    Criterion.DURATION: "Weather risk is equal, and this route is fastest.",
+    None: "It is the only distinct route.",
+}
 
 
 @lru_cache
@@ -125,6 +135,7 @@ class TripView(APIView):
             {
                 "departure_utc": _iso(data["departure"]),
                 "recommended_route_id": plan.ranking.recommended_id,
+                "recommendation_reason": _reason(plan.ranking),
                 "notice": _route_count_notice(len(plan.routes)),
                 "routes": [_route_json(route, i) for i, route in enumerate(plan.routes, 1)],
             }
@@ -219,6 +230,10 @@ def _check_departure(departure: datetime, field: str) -> None:
     latest = services.last_forecast_time(now) - timedelta(hours=services.FORECAST_HOURS)
     if departure > min(latest, now + timedelta(days=13)):
         raise ValidationError({field: "Choose a departure within the next 13 days."})
+
+
+def _reason(ranking: Ranking) -> str | None:
+    return REASONS[ranking.decided_by] if ranking.recommended_id else None
 
 
 def _route_count_notice(count: int) -> str | None:
