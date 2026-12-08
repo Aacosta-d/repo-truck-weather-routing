@@ -148,7 +148,10 @@ class OpenMeteo:
     def _get(self, url: str, params: dict):
         try:
             response = self._client.get(url, params=params)
-            response.raise_for_status()
+            if response.is_error:
+                # The body says which limit was reached, which the status does not.
+                detail = f"{response.status_code} {response.text[:200]}"
+                raise ProviderUnavailable(f"Open-Meteo: {detail}")
             return response.json()
         except (httpx.HTTPError, ValueError) as error:
             raise ProviderUnavailable(f"Open-Meteo: {type(error).__name__}") from error

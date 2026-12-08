@@ -101,8 +101,8 @@ def test_requests_are_split_into_batches_of_100():
 
 
 def test_rate_limit_is_unavailable():
-    subject, _ = service(status=429)
-    with pytest.raises(ProviderUnavailable):
+    subject, _ = service({"reason": "Daily API request limit exceeded."}, status=429)
+    with pytest.raises(ProviderUnavailable, match=r"429.*Daily API request limit"):
         subject.get_forecasts({(40.0, -90.0)}, START, END)
 
 
