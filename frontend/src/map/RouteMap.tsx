@@ -2,6 +2,7 @@ import type { FeatureCollection } from 'geojson'
 import {
   LngLatBounds,
   Map,
+  Marker,
   NavigationControl,
   Popup,
   type ExpressionSpecification,
@@ -14,6 +15,7 @@ import { formatTime, formatWeather } from '../format'
 import { riskColor, riskLabel } from '../risk'
 import { segmentLines } from '../trip/segments'
 import { HeatmapLayer } from './HeatmapLayer'
+import { labelPositions } from './labels'
 
 export interface RouteMapHandle {
   showHour: (hour: number) => void
@@ -44,6 +46,17 @@ const whenSelected = (selected: number, other: number): ExpressionSpecification 
   ['boolean', ['get', 'selected'], false],
   selected,
   other,
+]
+
+/** Smaller dots when zoomed out, so a long route does not become a string of beads. */
+const radiusByZoom: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  4,
+  whenSelected(3, 1.5),
+  8,
+  whenSelected(6.5, 4),
 ]
 
 export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }: Props) {
@@ -132,6 +145,27 @@ export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }
   }, [selectedId])
 
   useEffect(() => {
+    if (!map) return
+    const markers = labelPositions(routes).map(({ id, position }) => {
+      const element = document.createElement('button')
+      element.type = 'button'
+      element.className = id === selectedId ? 'route-label selected' : 'route-label'
+      element.textContent = id
+      element.addEventListener('click', (event) => {
+        event.stopPropagation()
+        onSelect(id)
+      })
+      const marker = new Marker({ element, anchor: 'bottom', offset: [0, -10] })
+        .setLngLat(position)
+        .addTo(map)
+      // MapLibre names every marker "Map marker", so set the name afterwards.
+      element.setAttribute('aria-label', `Show route ${id}`)
+      return marker
+    })
+    return () => markers.forEach((marker) => marker.remove())
+  }, [map, routes, selectedId, onSelect])
+
+  useEffect(() => {
     if (!map || !corridor?.cells.length) return
     const paths = routes.map(({ checkpoints }) =>
       checkpoints.map(({ lon, lat }): Position => [lon, lat]),
@@ -163,7 +197,7 @@ function addRouteLayers(map: Map) {
     layout: { ...layout, 'line-sort-key': sortKey },
     paint: {
       'line-color': CASING,
-      'line-width': whenSelected(9, 5),
+      'line-width': whenSelected(8, 4.5),
       'line-opacity': whenSelected(1, 0.45),
     },
   })
@@ -187,9 +221,9 @@ function addRouteLayers(map: Map) {
     layout: { 'circle-sort-key': sortKey },
     paint: {
       'circle-color': colorByRisk,
-      'circle-radius': whenSelected(6, 3.5),
+      'circle-radius': radiusByZoom,
       'circle-stroke-color': '#ffffff',
-      'circle-stroke-width': whenSelected(2, 1),
+      'circle-stroke-width': whenSelected(1.5, 0.75),
     },
   })
   for (const layer of ['route-hit', 'checkpoints']) {

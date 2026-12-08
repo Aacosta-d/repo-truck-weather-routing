@@ -69,7 +69,7 @@ export default function App() {
       <aside>
         <header>
           <h1>Truck Weather Routing</h1>
-          <p>Compare three truck routes by the weather you will meet on each one.</p>
+          <p>Find the safest route for your load and departure.</p>
         </header>
         <TripForm
           busy={plan.isLoading}
@@ -110,14 +110,17 @@ export default function App() {
           </Suspense>
         </MapBoundary>
         <div className="forecast">
-          <ul className="legend" aria-label="Weather risk">
-            {RISKS.map((risk) => (
-              <li key={risk}>
-                <i style={{ background: riskColor[risk] }} />
-                {riskLabel[risk]}
-              </li>
-            ))}
-          </ul>
+          <div className="forecast-heading">
+            <h2>Weather risk for 48 hours after departure</h2>
+            <ul className="legend" aria-label="Weather risk">
+              {RISKS.map((risk) => (
+                <li key={risk}>
+                  <i style={{ background: riskColor[risk] }} />
+                  {riskLabel[risk]}
+                </li>
+              ))}
+            </ul>
+          </div>
           {submission && trip && corridor.data && (
             <ForecastSlider
               key={submission.id}

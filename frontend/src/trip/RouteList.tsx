@@ -52,7 +52,10 @@ function RouteSummary({ route, longest, selected, reason, onSelect }: SummaryPro
     <label className="route">
       <input type="radio" name="route" checked={selected} onChange={onSelect} />
       <span className="route-title">
-        Route {route.id}
+        <span className="route-letter" aria-hidden="true">
+          {route.id}
+        </span>
+        <span>Route {route.id}</span>
         {reason && <span className="recommended">Recommended</span>}
       </span>
       <span className="route-time">{formatDuration(route.duration_minutes)}</span>
@@ -78,7 +81,7 @@ function RouteSummary({ route, longest, selected, reason, onSelect }: SummaryPro
             {riskLabel[risk]} {formatMiles(route.miles_by_risk[risk])}
           </span>
         ))}
-        <span>Average risk {route.average_risk.toFixed(2)} of 4</span>
+        <span className="route-average">Avg. risk {route.average_risk.toFixed(2)} / 4</span>
       </span>
       {reason && <span className="reason">{reason}</span>}
     </label>
