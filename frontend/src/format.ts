@@ -12,15 +12,17 @@ export function formatDuration(minutes: number) {
 
 export const formatTime = (time: string | number, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
     timeZone,
     timeZoneName: 'short',
   }).format(new Date(time))
 
+/** Show the precision the API classifies, so values near a threshold match their risk. */
 export const formatWeather = (point: Checkpoint) => ({
-  wind: `${point.wind_mph.toFixed(0)} mph, gusts ${point.gust_mph.toFixed(0)}`,
-  rain: `${point.rain_in_hr.toFixed(2)} in/hr`,
-  snow: `${point.snow_in_hr.toFixed(2)} in/hr`,
+  wind: `${point.wind_mph.toFixed(1)} mph, gusts ${point.gust_mph.toFixed(1)}`,
+  rain: `${point.rain_in_hr.toFixed(3)} in/hr`,
+  snow: `${point.snow_in_hr.toFixed(3)} in/hr`,
 })

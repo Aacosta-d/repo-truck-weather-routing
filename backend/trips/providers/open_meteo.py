@@ -12,6 +12,7 @@ from django.core.cache import cache
 from ..domain.geometry import LatLon
 from ..domain.risk import Weather
 from .errors import ProviderUnavailable
+from .us_states import STATE_NAMES
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -19,6 +20,7 @@ HOURLY = ("wind_speed_10m", "wind_gusts_10m", "rain", "showers", "snowfall")
 BATCH_SIZE = 100
 MAX_PARALLEL_REQUESTS = 5
 CACHE_SECONDS = 3600
+MAX_PLACES = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +30,10 @@ class Forecast:
     hourly: dict[str, list[float | None]]
 
     def at(self, when: datetime) -> Weather:
-        """Interpolate wind. Precipitation is the total for the hour containing `when`."""
+        """Interpolate wind. Precipitation is the total for the hour containing `when`.
+
+        Values are rounded here so risk is assessed on exactly what the driver sees.
+        """
         timestamp = when.timestamp()
         after = bisect_left(self.times, timestamp)
         if after == len(self.times) or timestamp < self.times[0]:
@@ -39,13 +44,13 @@ class Forecast:
 
         def wind(name: str) -> float:
             start, end = self._value(name, before), self._value(name, after)
-            return start + share * (end - start)
+            return round(start + share * (end - start), 1)
 
         return Weather(
             wind_mph=wind("wind_speed_10m"),
             gust_mph=wind("wind_gusts_10m"),
-            rain_in_hr=self._value("rain", after) + self._value("showers", after),
-            snow_in_hr=self._value("snowfall", after),
+            rain_in_hr=round(self._value("rain", after) + self._value("showers", after), 3),
+            snow_in_hr=round(self._value("snowfall", after), 3),
         )
 
     def _value(self, name: str, index: int) -> float:
@@ -58,6 +63,16 @@ class Forecast:
 def cell(lat: float, lon: float) -> LatLon:
     """Snap to 0.1 degree, close to forecast resolution, so nearby points share data."""
     return round(lat, 1), round(lon, 1)
+
+
+def _split_state(query: str) -> tuple[str, str]:
+    """Split "Dallas, TX", "Dallas, Texas" or "Dallas TX" into city and full state name."""
+    name, comma, state = (part.strip() for part in query.partition(","))
+    if not comma:
+        first, _, last = query.rpartition(" ")
+        if first and last.upper() in STATE_NAMES:
+            name, state = first.strip(), last
+    return name, STATE_NAMES.get(state.upper(), state)
 
 
 class OpenMeteo:
@@ -84,8 +99,9 @@ class OpenMeteo:
         return {keys[key]: forecast for key, forecast in cached.items()} | fetched
 
     def search_places(self, query: str) -> list[dict]:
-        """Find US cities by name or ZIP code."""
-        body = self._get(GEOCODING_URL, {"name": query, "count": 6, "countryCode": "US"})
+        """Find US cities by name or ZIP code, optionally followed by a state."""
+        name, state = _split_state(query)
+        body = self._get(GEOCODING_URL, {"name": name, "count": 100, "countryCode": "US"})
         try:
             return [
                 {
@@ -96,7 +112,8 @@ class OpenMeteo:
                     "timezone": place["timezone"],
                 }
                 for place in body.get("results", [])
-            ]
+                if place.get("admin1", "").lower().startswith(state.lower())
+            ][:MAX_PLACES]
         except KeyError as error:
             raise ProviderUnavailable(f"Open-Meteo: missing {error}") from error
 

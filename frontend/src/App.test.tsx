@@ -6,7 +6,13 @@ import App from './App'
 import type { Trip } from './api/types'
 import { chicago, denver, route, trip } from './test/fixtures'
 
-vi.mock('./map/RouteMap', () => ({ default: () => <div>Map</div> }))
+let mapFails = false
+vi.mock('./map/RouteMap', () => ({
+  default: () => {
+    if (mapFails) throw new Error('WebGL is unavailable')
+    return <div>Map</div>
+  },
+}))
 
 type Reply = { status?: number; body: unknown } | Promise<{ status?: number; body: unknown }>
 
@@ -18,6 +24,7 @@ beforeEach(() => {
   trips = [{ body: trip() }]
   corridor = { body: { hours: Array(49).fill('2026-12-10T13:00:00Z'), spacing: 0.25, cells: [] } }
   calls = []
+  mapFails = false
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const path = url.replace(/^.*\/api/, '')
     calls.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined })
@@ -88,7 +95,7 @@ test('explains the recommendation and shows ETAs with their time zone', async ()
   expect(recommended).toBeChecked()
   expect(screen.getByText('It has the fewest Severe miles.')).toBeVisible()
   const table = screen.getByRole('table')
-  expect(within(table).getAllByText(/8:00 AM MST/).length).toBe(3)
+  expect(within(table).getAllByText(/Dec 10, 8:00 AM MST/).length).toBe(3)
 })
 
 test('says do not depart when no route is recommended', async () => {
@@ -125,6 +132,48 @@ test('shows a field error from the server on that field', async () => {
   await user.click(submit())
   await screen.findByText(message)
   expect(screen.getByLabelText(/^Departure/)).toHaveAccessibleDescription(message)
+})
+
+test('a failed trip is not sent again when the window regains focus', async () => {
+  trips = [{ status: 503, body: { message: 'Unavailable', field: null } }]
+  const user = start()
+  await fillTrip(user)
+  await user.click(submit())
+  await screen.findByText('Unavailable')
+  window.dispatchEvent(new Event('visibilitychange'))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(calls.filter((call) => call.path === '/trips')).toHaveLength(1)
+})
+
+test('the form survives a map that cannot start', async () => {
+  mapFails = true
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  start()
+  expect(await screen.findByText(/map could not load/)).toBeVisible()
+  expect(submit()).toBeVisible()
+  vi.restoreAllMocks()
+})
+
+test('the default departure follows the origin time zone until it is edited', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-10T20:33:00Z'))
+  const user = start()
+  const departure = screen.getByLabelText(/^Departure/)
+  await user.type(screen.getByLabelText('Origin'), 'Den')
+  await user.click(await screen.findByRole('option', { name: /Denver/ }))
+  expect(departure).toHaveValue('2026-12-10T14:00')
+  await user.clear(departure)
+  await user.type(departure, '2026-12-11T06:00')
+  await user.clear(screen.getByLabelText('Origin'))
+  await user.type(screen.getByLabelText('Origin'), 'Chi')
+  await user.click(await screen.findByRole('option', { name: /Chicago/ }))
+  expect(departure).toHaveValue('2026-12-11T06:00')
+  vi.restoreAllMocks()
+})
+
+test('submitting an incomplete form moves focus to the first error', async () => {
+  const user = start()
+  await user.click(submit())
+  expect(screen.getByLabelText('Origin')).toHaveFocus()
 })
 
 test('a late first response does not replace the second trip', async () => {

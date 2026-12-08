@@ -6,7 +6,7 @@ from .geometry import EARTH_RADIUS_MILES, LatLon, miles_between
 
 CORRIDOR_MILES = 35
 FINEST_SPACING = 0.25
-SPACING_STEP = 0.05
+SPACING_GROWTH = 1.15
 MILES_PER_DEGREE = radians(1) * EARTH_RADIUS_MILES
 
 
@@ -17,7 +17,7 @@ def corridor_cells(points: list[LatLon], max_cells: int = 150) -> tuple[list[Lat
     """
     spacing = FINEST_SPACING
     while len(cells := _grid_near(points, spacing)) > max_cells:
-        spacing = round(spacing + SPACING_STEP, 2)
+        spacing = round(spacing * SPACING_GROWTH, 2)
     return sorted(cells), spacing
 
 

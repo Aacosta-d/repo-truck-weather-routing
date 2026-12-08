@@ -47,10 +47,14 @@ test('plan a trip, switch route, open a checkpoint and move the forecast', async
 
   // The map keeps its size, so the fitted route stays in view.
   expect(await map.boundingBox()).toEqual(box)
-  // The middle checkpoint is at the center of the fitted route.
-  await expect(async () => {
+  // Once the map settles, the middle checkpoint is at its center. Every click opens it.
+  await page.waitForTimeout(1000)
+  for (let click = 0; click < 3; click++) {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-    await expect(page.getByText('Route B, mile 50')).toBeVisible({ timeout: 500 })
-  }).toPass({ timeout: 10_000 })
+    await expect(page.getByText('Route B, mile 50')).toBeVisible({ timeout: 1000 })
+    await page.waitForTimeout(400)
+  }
+  await page.getByText('Route C', { exact: true }).click()
+  await expect(page.getByText('Route B, mile 50')).toBeHidden()
   expect(errors).toEqual([])
 })

@@ -70,6 +70,17 @@ def test_missing_value_is_an_error(field):
         forecast(**{field: [0, None]}).at(TEN + timedelta(minutes=30))
 
 
+@pytest.mark.parametrize(("rain", "showers"), [(0.01, 0.09), (0.011, 0.089)])
+def test_rain_total_has_no_float_noise_at_a_threshold(rain, showers):
+    weather = forecast(rain=[rain, 0], showers=[showers, 0]).at(TEN)
+    assert weather.rain_in_hr == 0.1
+
+
+def test_wind_is_rounded_to_the_precision_shown():
+    weather = forecast(wind_speed_10m=[24.9, 25.0]).at(TEN + timedelta(minutes=45))
+    assert weather.wind_mph == 25.0
+
+
 def test_forecast_carries_local_timezone():
     assert forecast().timezone == "America/Chicago"
 
@@ -119,6 +130,20 @@ def test_search_places_maps_results():
             "timezone": "America/Chicago",
         }
     ]
+
+
+@pytest.mark.parametrize(
+    "query", ["Springfield, OR", "springfield, oregon", "Springfield, Ore", "Springfield or"]
+)
+def test_search_accepts_city_and_state(query):
+    def handle(request):
+        assert request.url.params["name"].lower() == "springfield"
+        states = ["Missouri"] * 8 + ["Oregon"]
+        place = {"name": "Springfield", "latitude": 1, "longitude": 2, "timezone": "UTC"}
+        return httpx.Response(200, json={"results": [place | {"admin1": s} for s in states]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    assert [p["region"] for p in OpenMeteo(client).search_places(query)] == ["Oregon"]
 
 
 def test_search_without_matches_is_empty():

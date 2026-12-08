@@ -37,7 +37,7 @@ class TomTomRouter:
         alternatives = self._request(
             [origin, destination], params | {"maxAlternatives": ROUTE_COUNT - 1}
         )
-        if not alternatives:
+        if not alternatives or alternatives[0].distance_miles == 0:
             raise NoRoute
         routes: list[RoadRoute] = []
         _add_distinct(routes, alternatives, MAX_OVERLAP)
@@ -75,6 +75,7 @@ class TomTomRouter:
             "vehicleCommercial": "true",
             "vehicleWeight": round(gross_lb * KG_PER_LB),
             "vehicleMaxSpeed": MAX_SPEED_KMH,
+            "avoid": "borderCrossings",
             "instructionsType": "coded",
         }
         # TomTom rejects past times and treats a missing one as "now".

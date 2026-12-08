@@ -75,7 +75,8 @@ def plan_trip(
     now: datetime,
 ) -> TripPlan:
     roads = router.find_routes(origin, destination, departure, load_lb)
-    if departure + timedelta(seconds=max(r.duration_s for r in roads)) > last_forecast_time(now):
+    last_arrival = departure + timedelta(seconds=max(road.duration_s for road in roads))
+    if last_arrival > last_forecast_time(now):
         raise BeyondForecast
 
     stops = [sample(road, interval) for road in roads]
@@ -83,7 +84,7 @@ def plan_trip(
     if len(cells) > MAX_CHECKPOINT_CELLS:
         raise TripTooLongForInterval(interval)
 
-    forecasts = weather.get_forecasts(cells, *_forecast_days(departure, now))
+    forecasts = weather.get_forecasts(cells, *_forecast_days(departure, last_arrival, now))
     routes = [
         _assess_route(id, road, route_stops, forecasts, departure, load_lb)
         for id, road, route_stops in zip("ABC"[:ROUTE_COUNT], roads, stops, strict=False)
@@ -98,7 +99,7 @@ def forecast_corridor(
 ) -> Corridor:
     hours = [departure + timedelta(hours=hour) for hour in range(FORECAST_HOURS + 1)]
     cells, spacing = corridor_cells(points)
-    forecasts = weather.get_forecasts(cells, *_forecast_days(departure, now))
+    forecasts = weather.get_forecasts(cells, *_forecast_days(departure, hours[-1], now))
     return Corridor(
         hours,
         spacing,
@@ -134,11 +135,10 @@ def _assess_route(
     return PlannedRoute(id, road, arrival, checkpoints, summary)
 
 
-def _forecast_days(departure: datetime, now: datetime) -> tuple[date, date]:
+def _forecast_days(departure: datetime, until: datetime, now: datetime) -> tuple[date, date]:
     # Open-Meteo counts local days, which start after the UTC day across the US,
     # so begin one day early to cover departures just after midnight UTC.
     day = departure.astimezone(UTC).date()
-    return (
-        day - timedelta(days=1),
-        min(day + timedelta(days=3), last_forecast_time(now).date()),
-    )
+    # End at least three days later so a trip and its heatmap share cached forecasts.
+    end = max(day + timedelta(days=3), until.astimezone(UTC).date())
+    return day - timedelta(days=1), min(end, last_forecast_time(now).date())

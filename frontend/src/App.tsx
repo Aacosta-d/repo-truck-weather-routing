@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, getCorridor, getHealth, planTrip } from './api/client'
 import { RISKS, type Route, type TripRequest } from './api/types'
 import { ForecastSlider } from './map/ForecastSlider'
+import { MapBoundary } from './map/MapBoundary'
 import type { RouteMapHandle } from './map/RouteMap'
 import { riskColor, riskLabel } from './risk'
 import { CheckpointTable } from './trip/CheckpointTable'
@@ -15,7 +16,14 @@ const NO_ROUTES: Route[] = []
 const SLOW_START_MS = 3000
 
 // A plan is a snapshot of one request: never refetch it behind the user's back.
-const once = { retry: false, staleTime: Infinity, gcTime: 0 } as const
+const once = {
+  retry: false,
+  staleTime: Infinity,
+  gcTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  networkMode: 'always',
+} as const
 
 export default function App() {
   const map = useRef<RouteMapHandle>(null)
@@ -90,15 +98,17 @@ export default function App() {
         )}
       </aside>
       <main>
-        <Suspense fallback={<div className="map" />}>
-          <RouteMap
-            ref={map}
-            routes={routes}
-            selectedId={selected?.id ?? null}
-            corridor={corridor.data ?? null}
-            onSelect={setChosenId}
-          />
-        </Suspense>
+        <MapBoundary>
+          <Suspense fallback={<div className="map" />}>
+            <RouteMap
+              ref={map}
+              routes={routes}
+              selectedId={selected?.id ?? null}
+              corridor={corridor.data ?? null}
+              onSelect={setChosenId}
+            />
+          </Suspense>
+        </MapBoundary>
         <div className="forecast">
           <ul className="legend" aria-label="Weather risk">
             {RISKS.map((risk) => (

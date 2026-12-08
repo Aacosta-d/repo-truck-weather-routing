@@ -66,6 +66,7 @@ def test_sends_gross_truck_weight_capped_at_legal_limit(load_lb, gross_kg):
     find(subject, load_lb)
     params = requests[0].url.params
     assert params["travelMode"] == "truck"
+    assert params["avoid"] == "borderCrossings"
     assert int(params["vehicleWeight"]) == gross_kg
 
 
@@ -105,6 +106,12 @@ def test_failed_via_request_keeps_the_routes_already_found():
 
     client = httpx.Client(transport=httpx.MockTransport(handle))
     assert len(find(TomTomRouter("key", client))) == 1
+
+
+def test_zero_length_route_is_no_route():
+    subject, _ = router([api_route(-90, seconds=0, meters=0)])
+    with pytest.raises(NoRoute):
+        find(subject)
 
 
 def test_no_road_between_places():

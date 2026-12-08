@@ -48,6 +48,7 @@ export function PlaceField({ label, place, error, onChange }: Props) {
   function handleKey(event: KeyboardEvent) {
     const option = options[active]
     if (event.key === 'Escape') setOpen(false)
+    if (!open && event.key === 'ArrowDown') setOpen(true)
     if (!open || !option) return
     if (event.key === 'Enter') {
       event.preventDefault()
@@ -106,7 +107,7 @@ export function PlaceField({ label, place, error, onChange }: Props) {
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="field-error">
+        <p id={`${id}-error`} className="field-error" role="alert">
           {error}
         </p>
       )}

@@ -17,25 +17,27 @@ export function ForecastSlider({ departureUtc, timezone, onHour }: Props) {
 
   useEffect(() => onHour(hour), [hour, onHour])
 
+  const atEnd = hour >= LAST_HOUR
+  const isPlaying = playing && !atEnd
+
   useEffect(() => {
-    if (!playing) return
+    if (!isPlaying) return
     let last = performance.now()
     let frame = requestAnimationFrame(function advance(now) {
-      const elapsed = ((now - last) / 1000) * HOURS_PER_SECOND
+      const elapsed = (Math.max(0, now - last) / 1000) * HOURS_PER_SECOND
       last = now
       setHour((current) => Math.min(LAST_HOUR, current + elapsed))
       frame = requestAnimationFrame(advance)
     })
     return () => cancelAnimationFrame(frame)
-  }, [playing])
+  }, [isPlaying])
 
-  const atEnd = hour >= LAST_HOUR
-  const isPlaying = playing && !atEnd
   const shownHour = Math.floor(hour)
   const time = formatTime(Date.parse(departureUtc) + shownHour * HOUR_MS, timezone)
 
   function togglePlay() {
     if (atEnd) setHour(0)
+    else if (isPlaying) setHour(Math.round(hour))
     setPlaying(!isPlaying)
   }
 

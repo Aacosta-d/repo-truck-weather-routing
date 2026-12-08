@@ -85,7 +85,9 @@ def test_trip_response_matches_contract(setup):
     assert response.status_code == 200
     assert body["departure_utc"] == "2027-03-11T14:00:00Z"
     assert body["recommended_route_id"] == "A"
-    assert body["recommendation_reason"] == "Weather risk is equal, and this route is fastest."
+    assert (
+        body["recommendation_reason"] == "Same weather risk as Route B, the next best, and faster."
+    )
     assert body["notice"] is None
     route = body["routes"][0]
     assert (route["rank"], route["distance_miles"], route["duration_minutes"]) == (1, 140.0, 120)
@@ -126,6 +128,29 @@ def test_nothing_is_recommended_when_every_route_is_impassable(setup):
     setup(lambda cell, when: Weather(60, 70, 0, 0))
     body = post().json()
     assert (body["recommended_route_id"], body["recommendation_reason"]) == (None, None)
+
+
+def test_reason_compares_with_the_next_best_route_only(setup):
+    setup(
+        lambda cell, when: Weather(45 if cell[1] == -94 else 5, 50, 0, 0),
+        routes=[road(-96, 2.5), road(-95, 2.7), road(-94, 2)],
+    )
+    body = post(load_lb=0).json()
+    assert body["recommended_route_id"] == "A"
+    assert body["recommendation_reason"].startswith("Same weather risk as Route B")
+
+
+def test_forecast_window_covers_the_longest_route(setup, monkeypatch):
+    windows = []
+    setup(routes=[road(-96, hours=90)])
+    weather = api.get_weather()
+    fetch = weather.get_forecasts
+    weather.get_forecasts = lambda cells, start, end: (
+        windows.append((start, end)) or fetch(cells, start, end)
+    )
+    monkeypatch.setattr(api, "get_weather", lambda: weather)
+    assert post().status_code == 200
+    assert str(windows[0][1]) == "2027-03-15"
 
 
 def test_fewer_than_three_routes_adds_a_notice(setup):

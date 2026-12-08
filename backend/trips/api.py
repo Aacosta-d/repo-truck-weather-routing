@@ -28,12 +28,13 @@ MAX_CORRIDOR_POINTS = 1000
 DEPARTURE_GRACE = timedelta(minutes=10)
 
 REASONS = {
-    Criterion.NO_TRAVEL: "It avoids the No Travel miles found on the next-best route.",
-    Criterion.SEVERE: "It has the fewest Severe miles.",
-    Criterion.HIGH: "Severe miles are equal, and it has the fewest High miles.",
-    Criterion.AVERAGE: "Severe and High miles are equal, and it has the lowest average risk.",
-    Criterion.DURATION: "Weather risk is equal, and this route is fastest.",
-    None: "It is the only distinct route.",
+    Criterion.NO_TRAVEL: "{route}, the next best, has No Travel miles.",
+    Criterion.SEVERE: "Fewer Severe miles than {route}, the next best.",
+    Criterion.HIGH: "Same Severe miles as {route}, the next best, and fewer High miles.",
+    Criterion.AVERAGE: (
+        "Same Severe and High miles as {route}, the next best, and lower average risk."
+    ),
+    Criterion.DURATION: "Same weather risk as {route}, the next best, and faster.",
 }
 
 
@@ -234,7 +235,11 @@ def _check_departure(departure: datetime, field: str) -> None:
 
 
 def _reason(ranking: Ranking) -> str | None:
-    return REASONS[ranking.decided_by] if ranking.recommended_id else None
+    if ranking.recommended_id is None:
+        return None
+    if ranking.decided_by is None:
+        return "It is the only distinct route."
+    return REASONS[ranking.decided_by].format(route=f"Route {ranking.order[1]}")
 
 
 def _route_count_notice(count: int) -> str | None:
@@ -274,10 +279,10 @@ def _checkpoint_json(checkpoint: services.Checkpoint) -> dict:
         "timezone": checkpoint.timezone,
         "risk": Risk(checkpoint.assessment.risk).name.lower(),
         "cause": checkpoint.assessment.cause,
-        "wind_mph": round(weather.wind_mph, 1),
-        "gust_mph": round(weather.gust_mph, 1),
-        "rain_in_hr": round(weather.rain_in_hr, 3),
-        "snow_in_hr": round(weather.snow_in_hr, 3),
+        "wind_mph": weather.wind_mph,
+        "gust_mph": weather.gust_mph,
+        "rain_in_hr": weather.rain_in_hr,
+        "snow_in_hr": weather.snow_in_hr,
     }
 
 

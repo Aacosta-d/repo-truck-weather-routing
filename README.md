@@ -25,6 +25,11 @@ npm run dev                   # http://localhost:5173
 
 Tests: `pytest` in `backend`; `npm test` and `npm run e2e` in `frontend`. They never call live APIs.
 
+## Deploy
+
+- **API:** build `backend/Dockerfile` and set the variables listed in `backend/.env.example`.
+- **Web app:** `netlify.toml` builds `frontend`. Set `VITE_API_URL` to the API's origin, such as `https://api.example.com`.
+
 ## How it works
 
 ```mermaid
@@ -66,3 +71,7 @@ The assessment leaves some cases open. The main choices are below; [docs/spec.md
 - Forecasts come from the nearest 0.1° cell, up to about 5 miles from the road.
 - A trip can use at most 350 checkpoint locations to respect Open-Meteo's free limits. Very long trips need 25-mile checks or wider.
 - Height and hazardous-cargo limits are not considered.
+
+## How I used AI
+
+I used Claude Code to draft the specification and plan, which I approved, and then to write the code and tests. A separate AI review of the full branch found problems the first pass had missed, including a map popup that opened only on every other click and rain totals that fell just under a risk threshold because of floating-point error. Each has a regression test.

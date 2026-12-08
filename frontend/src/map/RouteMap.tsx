@@ -27,6 +27,7 @@ interface Props {
   onSelect: (id: string) => void
 }
 
+const WEATHER_CREDIT = '<a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>'
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 const UNITED_STATES = new LngLatBounds([-125, 24.5], [-66.5, 49.5])
 const CASING = '#0b3b47'
@@ -49,8 +50,10 @@ export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }
   const container = useRef<HTMLDivElement>(null)
   const heatmap = useRef<HeatmapLayer | null>(null)
   const popupRef = useRef<Popup | null>(null)
+  const popupRoute = useRef<string | null>(null)
   const hour = useRef(0)
   const [map, setMap] = useState<Map | null>(null)
+  const [failed, setFailed] = useState(false)
 
   useImperativeHandle(ref, () => ({
     showHour(next) {
@@ -65,16 +68,20 @@ export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }
       container: container.current,
       style: STYLE_URL,
       bounds: UNITED_STATES,
-      attributionControl: { compact: true },
+      attributionControl: { compact: true, customAttribution: WEATHER_CREDIT },
       dragRotate: false,
       pitchWithRotate: false,
     })
     created.touchZoomRotate.disableRotation()
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-    created.on('load', () => {
+    let ready = false
+    created.once('style.load', () => {
+      ready = true
       addRouteLayers(created)
       setMap(created)
     })
+    // Later errors are single missing tiles, which the map tolerates.
+    created.on('error', () => setFailed(!ready))
     return () => created.remove()
   }, [])
 
@@ -90,7 +97,7 @@ export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }
     for (const route of routes) for (const position of route.geometry) bounds.extend(position)
     map.fitBounds(bounds, { padding: 56, duration: 600 })
 
-    const popup = new Popup({ maxWidth: '260px' })
+    const popup = new Popup({ maxWidth: '260px', closeOnClick: false })
     popupRef.current = popup
     return () => {
       popup.remove()
@@ -100,6 +107,7 @@ export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }
   useEffect(() => {
     if (!map) return
     const click = map.on('click', (event) => {
+      popupRef.current?.remove()
       const hits = map.queryRenderedFeatures(event.point, { layers: ['checkpoints', 'route-hit'] })
       const onCheckpoint = hits.filter((hit) => hit.layer.id === 'checkpoints')
       // Where routes share a road, stay on the selected one.
@@ -110,6 +118,7 @@ export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }
       onSelect(route.id)
       const point = onCheckpoint.length ? route.checkpoints[hit.properties.index] : undefined
       if (!point) return
+      popupRoute.current = route.id
       popupRef.current
         ?.setLngLat([point.lon, point.lat])
         .setDOMContent(popupContent(route.id, point))
@@ -117,6 +126,10 @@ export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }
     })
     return () => click.unsubscribe()
   }, [map, routes, onSelect])
+
+  useEffect(() => {
+    if (popupRoute.current !== selectedId) popupRef.current?.remove()
+  }, [selectedId])
 
   useEffect(() => {
     if (!map || !corridor?.cells.length) return
@@ -132,6 +145,8 @@ export default function RouteMap({ ref, routes, selectedId, corridor, onSelect }
     }
   }, [map, routes, corridor])
 
+  // Rendering the error lets the boundary around the map replace it with a message.
+  if (failed) throw new Error('The map style could not load')
   return <div ref={container} className="map" role="region" aria-label="Route map" />
 }
 
