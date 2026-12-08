@@ -6,7 +6,7 @@ from math import cos, radians
 
 import httpx
 
-from ..domain.geometry import LatLon, RoadRoute, overlap, points_at
+from ..domain.geometry import LatLon, RoadRoute, miles_between, overlap, points_at
 from .errors import NoRoute, ProviderUnavailable
 
 URL = "https://api.tomtom.com/routing/1/calculateRoute/{stops}/json"
@@ -22,6 +22,8 @@ MAX_OVERLAP = 0.85
 MAX_OVERLAP_LAST_RESORT = 0.98
 MAX_TIME_RATIO = 1.6
 VIA_OFFSETS = (0.12, 0.20)  # share of the straight-line distance, tried on both sides
+VIA_RADIUS = 0.05  # same unit
+MAX_VIA_RADIUS_METERS = 50_000
 
 
 class TomTomRouter:
@@ -35,7 +37,7 @@ class TomTomRouter:
         """Return up to three distinct routes, starting with TomTom's fastest."""
         params = self._params(departure, load_lb)
         alternatives = self._request(
-            [origin, destination], params | {"maxAlternatives": ROUTE_COUNT - 1}
+            [_stop(origin), _stop(destination)], params | {"maxAlternatives": ROUTE_COUNT - 1}
         )
         if not alternatives or alternatives[0].distance_miles == 0:
             raise NoRoute
@@ -58,9 +60,16 @@ class TomTomRouter:
     ) -> list[RoadRoute]:
         """Request one route per via point. A failed detour is skipped, not fatal."""
 
+        radius = min(
+            round(miles_between(origin, destination) * VIA_RADIUS * METERS_PER_MILE),
+            MAX_VIA_RADIUS_METERS,
+        )
+
         def request(via: LatLon) -> list[RoadRoute]:
             try:
-                return self._request([origin, via, destination], params)
+                return self._request(
+                    [_stop(origin), f"circle({_stop(via)},{radius})", _stop(destination)], params
+                )
             except (NoRoute, ProviderUnavailable):
                 return []
 
@@ -83,10 +92,9 @@ class TomTomRouter:
             params["departAt"] = departure.strftime("%Y-%m-%dT%H:%M:%SZ")
         return params
 
-    def _request(self, stops: list[LatLon], params: dict) -> list[RoadRoute]:
-        path = ":".join(f"{lat:.6f},{lon:.6f}" for lat, lon in stops)
+    def _request(self, stops: list[str], params: dict) -> list[RoadRoute]:
         try:
-            response = self._client.get(URL.format(stops=path), params=params)
+            response = self._client.get(URL.format(stops=":".join(stops)), params=params)
             body = response.json() if response.status_code in (200, 400) else {}
             if response.status_code == 400 and _is_no_route(body):
                 raise NoRoute
@@ -95,6 +103,10 @@ class TomTomRouter:
         except (httpx.HTTPError, ValueError, KeyError, IndexError) as error:
             # `from None` keeps the API key, which is part of the URL, out of logs.
             raise ProviderUnavailable(f"TomTom: {type(error).__name__}") from None
+
+
+def _stop(point: LatLon) -> str:
+    return f"{point[0]:.6f},{point[1]:.6f}"
 
 
 def _is_no_route(body: dict) -> bool:

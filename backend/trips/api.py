@@ -40,7 +40,7 @@ REASONS = {
 
 @lru_cache
 def get_router() -> TomTomRouter:
-    return TomTomRouter(settings.TOMTOM_API_KEY, httpx.Client(timeout=20))
+    return TomTomRouter(settings.TOMTOM_API_KEY, httpx.Client(timeout=30))
 
 
 @lru_cache

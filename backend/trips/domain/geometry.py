@@ -1,8 +1,8 @@
 """Distances, checkpoints and shape comparison along a road route."""
 
-import heapq
 from bisect import bisect_left
 from dataclasses import dataclass
+from functools import cached_property
 from itertools import accumulate, pairwise
 from math import asin, cos, floor, radians, sin, sqrt
 
@@ -12,13 +12,19 @@ EARTH_RADIUS_MILES = 3958.8
 MIN_FINAL_GAP_MILES = 0.5
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class RoadRoute:
     points: list[LatLon]
     distance_miles: float
     duration_s: float
     progress: list[tuple[float, float]]
     """Known (mile, elapsed seconds) pairs, in order, including both ends."""
+
+    @cached_property
+    def miles_along(self) -> list[float]:
+        """Distance from the start to each point, measured along the shape."""
+        steps = (miles_between(a, b) for a, b in pairwise(self.points))
+        return list(accumulate(steps, initial=0.0))
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,8 +58,7 @@ def sample(route: RoadRoute, interval: float) -> list[Stop]:
 
 def points_at(route: RoadRoute, miles: list[float]) -> list[LatLon]:
     """Locate distances along the route, scaling its shape to the reported length."""
-    steps = [miles_between(a, b) for a, b in pairwise(route.points)]
-    along = list(accumulate(steps, initial=0.0))
+    along = route.miles_along
     scale = along[-1] / route.distance_miles
     lats, lons = zip(*route.points, strict=True)
     return [
@@ -73,34 +78,25 @@ def overlap(a: RoadRoute, b: RoadRoute) -> float:
 
 
 def simplify(points: list[LatLon], max_points: int) -> list[LatLon]:
-    """Keep the `max_points` that matter most to the shape (Visvalingam-Whyatt)."""
-    last = len(points) - 1
-    previous = list(range(-1, last))
-    following = list(range(1, last + 2))
-    areas = [0.0] * len(points)
-    queue = []
+    """Keep the point that bends the line most in each of `max_points` even groups.
 
-    def update(i: int, minimum: float = 0.0) -> None:
-        areas[i] = max(
-            minimum, _triangle_area(points[previous[i]], points[i], points[following[i]])
+    This is Largest-Triangle-Three-Buckets, which is linear in the number of points.
+    """
+    if len(points) <= max_points:
+        return points
+    inner = len(points) - 2
+    groups = max_points - 2
+    edges = [1 + i * inner // groups for i in range(groups + 1)]
+    kept = [points[0]]
+    for i, (start, end) in enumerate(pairwise(edges)):
+        following = points[end : edges[i + 2]] if i + 2 < len(edges) else points[-1:]
+        target = (
+            sum(lat for lat, _ in following) / len(following),
+            sum(lon for _, lon in following) / len(following),
         )
-        heapq.heappush(queue, (areas[i], i))
-
-    for i in range(1, last):
-        update(i)
-
-    removed = set()
-    while len(points) - len(removed) > max_points and queue:
-        area, i = heapq.heappop(queue)
-        if i in removed or area != areas[i]:
-            continue
-        removed.add(i)
-        before, after = previous[i], following[i]
-        following[before], previous[after] = after, before
-        for neighbour in (before, after):
-            if 0 < neighbour < last:
-                update(neighbour, area)
-    return [point for i, point in enumerate(points) if i not in removed]
+        previous = kept[-1]
+        kept.append(max(points[start:end], key=lambda p: _triangle_area(previous, p, target)))
+    return [*kept, points[-1]]
 
 
 def _interpolate(x: float, xs, ys) -> float:

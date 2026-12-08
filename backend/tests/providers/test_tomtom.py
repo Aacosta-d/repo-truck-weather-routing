@@ -76,6 +76,15 @@ def test_fills_missing_routes_through_via_points():
     assert len({route.points[1][1] for route in routes}) == 3
 
 
+def test_via_points_are_areas_to_pass_through_not_exact_stops():
+    subject, requests = router([api_route(-90)], via=api_route)
+    find(subject)
+    via = requests[1].url.path.split(":")[1]
+    assert via.startswith("circle(")
+    # 5% of the 138 miles from A to B, in meters.
+    assert int(via.rstrip(")").split(",")[2]) == pytest.approx(11_120, abs=20)
+
+
 def test_rejects_slow_and_overlapping_via_routes():
     slow, _ = router([api_route(-90)], via=lambda lon: api_route(lon, seconds=12_900))
     same, _ = router([api_route(-90)], via=lambda lon: api_route(-90))
