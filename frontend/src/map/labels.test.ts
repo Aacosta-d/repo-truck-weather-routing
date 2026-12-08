@@ -4,10 +4,7 @@ import { route } from '../test/fixtures'
 import { labelPositions } from './labels'
 
 function through(id: string, positions: Position[]) {
-  const base = route(id, 1)
-  const [point] = base.checkpoints
-  if (!point) throw new Error('Fixture has no checkpoints')
-  return { ...base, checkpoints: positions.map(([lon, lat]) => ({ ...point, lon, lat })) }
+  return { ...route(id, 1), geometry: positions }
 }
 
 test('each label sits where its route is farthest from the others', () => {
@@ -21,11 +18,25 @@ test('each label sits where its route is farthest from the others', () => {
   ])
 })
 
-test('a single route is labelled at its middle checkpoint', () => {
+test('a single route is labelled in the middle', () => {
   const only = through('A', [
     [-90, 40],
     [-85, 41],
     [-80, 40],
   ])
   expect(labelPositions([only])).toEqual([{ id: 'A', position: [-85, 41] }])
+})
+
+test('labels stay off the origin and destination', () => {
+  const long = through('A', [
+    [-90, 40],
+    [-85, 40],
+    [-80, 45],
+  ])
+  const short = through('B', [
+    [-90, 40],
+    [-87, 39],
+    [-84, 40],
+  ])
+  expect(labelPositions([long, short])[0]?.position).toEqual([-85, 40])
 })

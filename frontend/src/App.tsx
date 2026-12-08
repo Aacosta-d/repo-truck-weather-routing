@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, getCorridor, getHealth, planTrip } from './api/client'
 import { RISKS, type Route, type TripRequest } from './api/types'
 import { ForecastSlider } from './map/ForecastSlider'
@@ -63,6 +63,11 @@ export default function App() {
   const selected = routes.find((route) => route.id === chosenId) ?? routes[0]
   const error = plan.error
   const field = error instanceof ApiError ? error.field : null
+  // Stable between renders, so the form can tell a new error from one already corrected.
+  const serverError = useMemo(
+    () => (error && field ? { field, message: error.message } : null),
+    [error, field],
+  )
 
   return (
     <div className="app">
@@ -72,27 +77,34 @@ export default function App() {
           <p>Find the safest route for your load and departure.</p>
         </header>
         <TripForm
-          busy={plan.isLoading}
-          serverError={error && field ? { field, message: error.message } : null}
+          busy={plan.isFetching}
+          serverError={serverError}
           onSubmit={submit}
         />
         <div aria-live="polite">
           {serverIsSlow && <p className="note">Waking up the server. This can take a minute.</p>}
-          {plan.isLoading && (
-            <p className="note">Finding routes and checking the forecast at each ETA.</p>
+          {plan.isFetching && (
+            <p className="note loading">Finding routes and checking the forecast at each ETA.</p>
           )}
         </div>
-        {error && !field && (
+        {error && !field && !plan.isFetching && (
           <div className="alert" role="alert">
             <p>{error.message}</p>
-            <button type="button" onClick={() => void plan.refetch()}>
-              Try again
-            </button>
+            {!(error instanceof ApiError && !error.retryable) && (
+              <button type="button" onClick={() => void plan.refetch()}>
+                Try again
+              </button>
+            )}
           </div>
         )}
-        {trip && selected && (
+        {submission && trip && selected && (
           <>
-            <RouteList trip={trip} selectedId={selected.id} onSelect={setChosenId} />
+            <RouteList
+              trip={trip}
+              request={submission.trip}
+              selectedId={selected.id}
+              onSelect={setChosenId}
+            />
             <CheckpointTable route={selected} />
           </>
         )}

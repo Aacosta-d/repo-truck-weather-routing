@@ -2,7 +2,7 @@
 
 Compare three truck routes by the weather the driver will meet on each one. The app checks the forecast at the truck's estimated arrival time along every route, applies wind, rain, snow and load rules, and recommends the safest option.
 
-![Three truck routes from Chicago to Denver with the forecast risk along each one](docs/images/app.png)
+![Three truck routes from Cheyenne to Rapid City with the forecast risk along each one](docs/images/app.png)
 
 Built with React, TypeScript and MapLibre on the front end, and Django REST Framework on the back end.
 
@@ -64,6 +64,7 @@ The assessment leaves some cases open. The main choices are below; [docs/spec.md
 - The browser downloads the 48-hour corridor once, so the slider never waits for the network.
 - Each pixel's position in the forecast grid is computed once per trip. Drawing an hour took 5 ms (median) on a 256 × 256 canvas with the CPU slowed 4×, measured in headless Chromium.
 - Run locally against the live APIs, Chicago to Denver at 25-mile checks took 5 s and New York to Los Angeles 13 s. Most of that is TomTom's response time.
+- The forecast animation for New York to Los Angeles plays at 60 fps on a laptop with integrated graphics, and at about 58 fps with its CPU slowed 4×. CSS containment keeps each frame from laying out the rest of the page.
 - Checkpoints are drawn by WebGL instead of as DOM elements.
 - Forecasts are cached for an hour by 0.1° cell, so overlapping routes share data.
 

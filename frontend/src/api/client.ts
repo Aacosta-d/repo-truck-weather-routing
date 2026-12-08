@@ -4,10 +4,13 @@ const BASE_URL: string = import.meta.env.VITE_API_URL ?? ''
 
 export class ApiError extends Error {
   readonly field: string | null
+  /** Whether sending the same request again might work. */
+  readonly retryable: boolean
 
-  constructor(message: string, field: string | null = null) {
+  constructor(message: string, field: string | null = null, retryable = true) {
     super(message)
     this.field = field
+    this.retryable = retryable
   }
 }
 
@@ -28,7 +31,8 @@ async function request<T>(path: string, signal: AbortSignal, body?: unknown): Pr
   }
   const data = await response.json().catch(() => null)
   if (!response.ok || data === null) {
-    throw new ApiError(data?.message ?? 'Something went wrong. Try again.', data?.field)
+    const retryable = response.status === 429 || response.status >= 500
+    throw new ApiError(data?.message ?? 'Something went wrong.', data?.field, retryable)
   }
   return data
 }

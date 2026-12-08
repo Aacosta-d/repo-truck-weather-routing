@@ -26,7 +26,8 @@ export class HeatmapLayer {
     this.canvas.width = Math.max(1, Math.round(wide * scale))
     this.canvas.height = Math.max(1, Math.round(tall * scale))
 
-    const context = this.canvas.getContext('2d')
+    // Keep pixels in main memory: MapLibre reads them back on every change.
+    const context = this.canvas.getContext('2d', { willReadFrequently: true })
     if (!context) throw new Error('Canvas is unavailable')
     this.context = context
     this.image = context.createImageData(this.canvas.width, this.canvas.height)

@@ -21,13 +21,21 @@ export function TripForm({ busy, serverError, onSubmit }: Props) {
   const [load, setLoad] = useState('40000')
   const [interval, setInterval] = useState<Interval>(25)
   const [errors, setErrors] = useState<Errors>({})
+  const [seenServerError, setSeenServerError] = useState(serverError)
 
-  const shown: Errors = serverError
-    ? { [serverError.field]: serverError.message, ...errors }
-    : errors
+  // Copy a new server error into the form once, so editing the field can clear it.
+  if (serverError !== seenServerError) {
+    setSeenServerError(serverError)
+    if (serverError) setErrors({ [serverError.field]: serverError.message })
+  }
+
+  const clearError = (field: keyof TripRequest) =>
+    setErrors((current) => ({ ...current, [field]: undefined }))
 
   function chooseOrigin(place: Place | null) {
     setOrigin(place)
+    clearError('origin')
+    if (destination) clearError('destination')
     if (place && !departureEdited) setDeparture(nextHour(place.timezone))
   }
 
@@ -58,12 +66,15 @@ export function TripForm({ busy, serverError, onSubmit }: Props) {
 
   return (
     <form className="trip-form" onSubmit={handleSubmit} noValidate>
-      <PlaceField label="Origin" place={origin} error={shown.origin} onChange={chooseOrigin} />
+      <PlaceField label="Origin" place={origin} error={errors.origin} onChange={chooseOrigin} />
       <PlaceField
         label="Destination"
         place={destination}
-        error={shown.destination}
-        onChange={setDestination}
+        error={errors.destination}
+        onChange={(place) => {
+          setDestination(place)
+          clearError('destination')
+        }}
       />
       <div className="field-row">
         <div className="field">
@@ -74,16 +85,17 @@ export function TripForm({ busy, serverError, onSubmit }: Props) {
             id="departure"
             type="datetime-local"
             value={departure}
-            aria-invalid={Boolean(shown.departure_local)}
-            aria-describedby={shown.departure_local ? 'departure-error' : undefined}
+            aria-invalid={Boolean(errors.departure_local)}
+            aria-describedby={errors.departure_local ? 'departure-error' : undefined}
             onChange={(event) => {
               setDeparture(event.target.value)
               setDepartureEdited(true)
+              clearError('departure_local')
             }}
           />
-          {shown.departure_local && (
+          {errors.departure_local && (
             <p id="departure-error" className="field-error" role="alert">
-              {shown.departure_local}
+              {errors.departure_local}
             </p>
           )}
         </div>
@@ -98,20 +110,23 @@ export function TripForm({ busy, serverError, onSubmit }: Props) {
             min={0}
             max={MAX_LOAD_LB}
             value={load}
-            aria-invalid={Boolean(shown.load_lb)}
-            aria-describedby={shown.load_lb ? 'load-error' : undefined}
-            onChange={(event) => setLoad(event.target.value)}
+            aria-invalid={Boolean(errors.load_lb)}
+            aria-describedby={errors.load_lb ? 'load-error' : undefined}
+            onChange={(event) => {
+              setLoad(event.target.value)
+              clearError('load_lb')
+            }}
           />
-          {shown.load_lb && (
+          {errors.load_lb && (
             <p id="load-error" className="field-error" role="alert">
-              {shown.load_lb}
+              {errors.load_lb}
             </p>
           )}
         </div>
       </div>
       <fieldset
         className="interval"
-        aria-describedby={shown.interval_miles ? 'interval-error' : undefined}
+        aria-describedby={errors.interval_miles ? 'interval-error' : undefined}
       >
         <legend>Check weather every</legend>
         {INTERVALS.map((miles) => (
@@ -120,15 +135,18 @@ export function TripForm({ busy, serverError, onSubmit }: Props) {
               type="radio"
               name="interval"
               checked={interval === miles}
-              onChange={() => setInterval(miles)}
+              onChange={() => {
+                setInterval(miles)
+                clearError('interval_miles')
+              }}
             />
             <span>{miles} mi</span>
           </label>
         ))}
       </fieldset>
-      {shown.interval_miles && (
+      {errors.interval_miles && (
         <p id="interval-error" className="field-error" role="alert">
-          {shown.interval_miles}
+          {errors.interval_miles}
         </p>
       )}
       <button type="submit" className="primary">

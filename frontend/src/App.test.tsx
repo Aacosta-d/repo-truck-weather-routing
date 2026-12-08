@@ -176,6 +176,49 @@ test('submitting an incomplete form moves focus to the first error', async () =>
   expect(screen.getByLabelText('Origin')).toHaveFocus()
 })
 
+test('correcting a field clears its error, from the form or the server', async () => {
+  const message = 'Choose a departure time in the future.'
+  trips = [{ status: 400, body: { code: 'invalid_input', message, field: 'departure_local' } }]
+  const user = start()
+  await user.click(submit())
+  expect(screen.getAllByText('Choose a city from the list.')).toHaveLength(2)
+  await fillTrip(user)
+  expect(screen.queryByText('Choose a city from the list.')).not.toBeInTheDocument()
+  await user.click(submit())
+  await screen.findByText(message)
+  await user.type(screen.getByLabelText(/^Departure/), '2026-12-11T07:00')
+  expect(screen.queryByText(message)).not.toBeInTheDocument()
+})
+
+test('does not offer a retry when no route exists', async () => {
+  const message = 'No truck route connects these places.'
+  trips = [{ status: 422, body: { code: 'no_route', message, field: null } }]
+  const user = start()
+  await fillTrip(user)
+  await user.click(submit())
+  expect(await screen.findByText(message)).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})
+
+test('results name the trip they belong to after the form changes', async () => {
+  const user = start()
+  await fillTrip(user)
+  await user.click(submit())
+  await screen.findByText('Recommended')
+  await user.clear(screen.getByLabelText('Destination'))
+  expect(screen.getByText('Chicago to Denver with 42,000 lb')).toBeVisible()
+})
+
+test('a route card names its highest risk', async () => {
+  trips = [{ body: trip({ routes: [route('A', 1, ['low', 'severe', 'high'])] }) }]
+  const user = start()
+  await fillTrip(user)
+  await user.click(submit())
+  expect(
+    await screen.findByText('Highest: Severe wind at mile 50, Dec 10, 8:00 AM MST'),
+  ).toBeVisible()
+})
+
 test('a late first response does not replace the second trip', async () => {
   let finishFirst: (reply: { body: Trip }) => void = () => undefined
   const first = new Promise<{ body: Trip }>((resolve) => (finishFirst = resolve))

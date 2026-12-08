@@ -1,19 +1,23 @@
-import { RISKS, type Route, type Trip } from '../api/types'
+import { RISKS, type Checkpoint, type Route, type Trip, type TripRequest } from '../api/types'
 import { formatDuration, formatMiles, formatTime } from '../format'
 import { riskColor, riskLabel } from '../risk'
 import { riskSegments } from './segments'
 
 interface Props {
   trip: Trip
+  request: TripRequest
   selectedId: string
   onSelect: (id: string) => void
 }
 
-export function RouteList({ trip, selectedId, onSelect }: Props) {
+export function RouteList({ trip, request, selectedId, onSelect }: Props) {
   const longest = Math.max(...trip.routes.map((route) => route.distance_miles))
   return (
     <section aria-labelledby="routes-heading">
       <h2 id="routes-heading">Routes, safest first</h2>
+      <p className="note trip-name">
+        {`${request.origin.name} to ${request.destination.name} with ${request.load_lb.toLocaleString('en-US')} lb`}
+      </p>
       {trip.recommended_route_id === null && (
         <div className="alert" role="alert">
           <strong>Do not depart</strong>
@@ -48,6 +52,7 @@ interface SummaryProps {
 
 function RouteSummary({ route, longest, selected, reason, onSelect }: SummaryProps) {
   const timezone = route.checkpoints.at(-1)?.timezone ?? 'UTC'
+  const worst = highestRisk(route.checkpoints)
   return (
     <label className="route">
       <input type="radio" name="route" checked={selected} onChange={onSelect} />
@@ -83,7 +88,18 @@ function RouteSummary({ route, longest, selected, reason, onSelect }: SummaryPro
         ))}
         <span className="route-average">Avg. risk {route.average_risk.toFixed(2)} / 4</span>
       </span>
+      {worst && worst.risk !== 'low' && (
+        <span className="worst">
+          {`Highest: ${riskLabel[worst.risk]} ${worst.cause} at mile ${Math.round(worst.mile).toLocaleString('en-US')}, ${formatTime(worst.eta_utc, worst.timezone)}`}
+        </span>
+      )}
       {reason && <span className="reason">{reason}</span>}
     </label>
   )
+}
+
+/** The first checkpoint with the route's highest risk. */
+function highestRisk(checkpoints: Checkpoint[]): Checkpoint | undefined {
+  const highest = Math.max(...checkpoints.map(({ risk }) => RISKS.indexOf(risk)))
+  return checkpoints.find(({ risk }) => RISKS.indexOf(risk) === highest)
 }

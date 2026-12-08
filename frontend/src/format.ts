@@ -10,15 +10,24 @@ export function formatDuration(minutes: number) {
   return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`
 }
 
-export const formatTime = (time: string | number, timeZone: string) =>
-  new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone,
-    timeZoneName: 'short',
-  }).format(new Date(time))
+// Creating a formatter is slow, and the slider needs one on every frame.
+const timeFormats = new Map<string, Intl.DateTimeFormat>()
+
+export function formatTime(time: string | number, timeZone: string) {
+  let format = timeFormats.get(timeZone)
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone,
+      timeZoneName: 'short',
+    })
+    timeFormats.set(timeZone, format)
+  }
+  return format.format(new Date(time))
+}
 
 /** Show the precision the API classifies, so values near a threshold match their risk. */
 export const formatWeather = (point: Checkpoint) => ({

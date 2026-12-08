@@ -18,7 +18,7 @@ button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid #2b8ca3; outline-offset: 2px; }
 
 .app { display: grid; grid-template-columns: 420px minmax(0, 1fr); height: 100%; }
-aside { overflow-y: auto; padding-bottom: 24px; border-right: 1px solid var(--line); }
+aside { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-bottom: 24px; border-right: 1px solid var(--line); }
 aside > :not(header) { margin: 20px 24px 0; }
 main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 
@@ -59,6 +59,10 @@ button.primary:hover { background: #145464; }
 
 .note { color: var(--muted); font-size: 0.9375rem; }
 aside [aria-live]:empty { margin: 0; }
+.trip-name { margin: -8px 0 10px; }
+.loading::before { content: ''; display: block; height: 3px; margin-bottom: 8px; background: linear-gradient(90deg, var(--accent) 35%, var(--line) 0) 0 / 200% 100%; animation: loading 1.4s linear infinite; }
+@keyframes loading { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .loading::before { animation: none; } }
 .alert { padding: 12px 14px; border: 1px solid var(--danger); border-radius: 4px; background: #fcf1f1; }
 .alert strong { color: var(--danger); font-size: 1.125rem; }
 .alert button { margin-top: 10px; }
@@ -78,10 +82,11 @@ section .alert { margin-bottom: 12px; }
 .route-label { cursor: pointer; }
 .route-label.selected { z-index: 1; }
 .route-average { margin-left: auto; color: var(--muted); }
-.route-meta, .strip, .risk-miles, .reason { grid-column: 1 / -1; }
+.route-meta, .strip, .risk-miles, .worst, .reason { grid-column: 1 / -1; }
 .route-meta { color: var(--muted); font-size: 0.9375rem; }
 .strip { display: flex; height: 10px; margin: 8px 0 6px; }
 .risk-miles { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.9375rem; }
+.worst { color: var(--muted); font-size: 0.9375rem; }
 .reason { margin-top: 2px; font-size: 0.9375rem; font-weight: 600; }
 i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
 
@@ -106,6 +111,17 @@ td:nth-child(2), td:nth-child(3) { white-space: nowrap; }
 .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.875rem; }
 .slider output { display: grid; font-variant-numeric: tabular-nums; }
 .slider output strong { font-size: 1.125rem; }
+
+/* The slider changes on every frame while playing. Isolate it, so the browser
+   does not lay out and repaint the whole page, checkpoint table included. */
+.slider { contain: layout paint; will-change: transform; }
+.slider input { contain: strict; }
+.slider output { contain: strict; height: 48px; }
+.map { contain: strict; }
+
+@media (min-width: 821px) {
+  aside { contain: strict; }
+}
 
 @media (max-width: 820px) {
   html, body, #root { height: auto; }
