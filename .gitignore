@@ -1,4 +1,5 @@
 .env
+.env.local
 .venv/
 __pycache__/
 *.pyc
@@ -10,3 +11,4 @@ test-results/
 playwright-report/
 .superpowers/
 .netlify/
+.vercel

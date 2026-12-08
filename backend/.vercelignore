@@ -1,0 +1,10 @@
+.venv
+.env
+.env.*
+tests
+.pytest_cache
+.ruff_cache
+__pycache__
+requirements-dev.txt
+Dockerfile
+pyproject.toml

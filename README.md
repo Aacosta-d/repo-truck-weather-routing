@@ -4,6 +4,8 @@ Compare three truck routes by the weather the driver will meet on each one. The 
 
 ![Three truck routes from Cheyenne to Rapid City with the forecast risk along each one](docs/images/app.png)
 
+**Live app:** https://truck-weather-routing.netlify.app
+
 Built with React, TypeScript and MapLibre on the front end, and Django REST Framework on the back end.
 
 ## Run it locally
@@ -29,7 +31,7 @@ Tests: `pytest` in `backend`; `npm test` and `npm run e2e` in `frontend`. They n
 
 ## Deploy
 
-- **API:** build `backend/Dockerfile` and set the variables listed in `backend/.env.example`.
+- **API:** `backend/vercel.json` runs Django as a Vercel function. `backend/Dockerfile` works on any container host. Set the variables listed in `backend/.env.example`. Open-Meteo limits free use by IP address, so a host that shares its address with busy apps may be refused.
 - **Web app:** `netlify.toml` builds `frontend`. Set `VITE_API_URL` to the API's origin, such as `https://api.example.com`.
 
 ## How it works
