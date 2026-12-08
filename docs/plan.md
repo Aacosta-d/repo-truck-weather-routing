@@ -69,7 +69,7 @@ Risk:     "low"|"moderate"|"high"|"severe"|"no_travel"
 `POST /api/corridor`
 ```text
 request:  {points: [lon,lat][] (max 1000), departure_utc, load_lb}
-response: {hours: string[49], cells: {lat, lon, risk: int[49]}[]}   # risk 0..4
+response: {hours: string[49], spacing: degrees, cells: {lat, lon, risk: int[49]}[]}   # risk 0..4
 ```
 
 Errors: `{code, message, field: string|null}`. Status 400 invalid input, 422 `trip_too_long_for_interval` or `no_route`, 503 `provider_unavailable`.
@@ -165,10 +165,10 @@ Errors: `{code, message, field: string|null}`. Status 400 invalid input, 422 `tr
 
 **Files:** Create `src/map/heatmap.ts`, `HeatmapLayer.ts`, `ForecastSlider.tsx`; tests.
 
-**Produces:** `buildWeights(cells, width, height, bounds) -> Weights`; `renderHour(weights, cells, hour: number, out: ImageData) -> void`.
+**Produces:** `buildGrid(corridor, paths, width, height, bounds) -> Grid`; `renderHour(grid, cells, hour: number, out: ImageData) -> void`.
 
 - [ ] **Step 1:** Write failing tests: a pixel on a cell takes that cell's color; hour 1.5 blends hours 1 and 2; pixels beyond the corridor are transparent; moving the slider makes no network request.
-- [ ] **Step 2:** Implement. Precompute inverse-distance weights for the 4 nearest cells once per trip on a canvas of at most 256 px per side, spaced in Web Mercator. Each change redraws that canvas inside `requestAnimationFrame` and updates a MapLibre canvas source under the route lines, without React re-rendering the map.
+- [ ] **Step 2:** Implement. Precompute bilinear weights for the 4 surrounding cells once per trip on a canvas of at most 256 px per side, spaced in Web Mercator. Each change redraws that canvas inside `requestAnimationFrame` and updates a MapLibre canvas source under the route lines, without React re-rendering the map.
 - [ ] **Step 3:** Add slider from 0 to 48 with play/pause, keyboard support, and the selected time in the origin's zone. The heatmap loads after routes appear; if it fails, routes remain usable and the panel offers Retry.
 - [ ] **Step 4:** Tests pass; a Chrome profile on New York–Los Angeles with 4x CPU throttling shows updates under 16 ms. Record the result in the README. Commit `feat: add corridor heatmap and forecast slider`.
 

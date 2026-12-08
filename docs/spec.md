@@ -27,7 +27,7 @@ Route preference: fewest Severe miles, fewest High miles, lowest average risk, s
 2. **Combined conditions:** checkpoint risk is the worst of rain, snow, and load-adjusted wind.
 3. **No Travel:** fewest No Travel miles ranks before the four given criteria; otherwise an impassable route with zero Severe miles could win. If every route has No Travel miles, recommend none and say "Do not depart".
 4. **Wind:** sustained wind drives the rules. Gusts are displayed only.
-5. **Weather at ETA:** wind is linearly interpolated between hours. Precipitation is a preceding-hour total, so use the bucket ending at or after the ETA. Rain is `rain + showers`.
+5. **Weather at ETA:** forecasts come from the nearest 0.1 degree cell; wind is linearly interpolated between hours. Precipitation is a preceding-hour total, so use the bucket ending at or after the ETA. Rain is `rain + showers`.
 6. **Risk miles:** each checkpoint represents the road up to halfway to its neighbours, so miles by level sum to route length. Average risk is mile-weighted, Low = 0 to No Travel = 4.
 7. **Missing weather is an error, never Low risk.**
 8. **ETAs** are driving time only; mandatory rest breaks are excluded and the UI says so.

@@ -54,6 +54,7 @@ class TripPlan:
 @dataclass(frozen=True, slots=True)
 class Corridor:
     hours: list[datetime]
+    spacing: float
     cells: list[tuple[LatLon, list[int]]]
 
 
@@ -96,9 +97,11 @@ def forecast_corridor(
     weather: OpenMeteo, *, points: list[LatLon], departure: datetime, load_lb: int, now: datetime
 ) -> Corridor:
     hours = [departure + timedelta(hours=hour) for hour in range(FORECAST_HOURS + 1)]
-    forecasts = weather.get_forecasts(corridor_cells(points), *_forecast_days(departure, now))
+    cells, spacing = corridor_cells(points)
+    forecasts = weather.get_forecasts(cells, *_forecast_days(departure, now))
     return Corridor(
         hours,
+        spacing,
         [
             (place, [int(assess(forecast.at(hour), load_lb).risk) for hour in hours])
             for place, forecast in forecasts.items()

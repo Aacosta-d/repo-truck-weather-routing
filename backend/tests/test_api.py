@@ -200,6 +200,7 @@ def test_corridor_has_load_adjusted_risk_for_49_hours(setup):
     body = corridor().json()
     assert (body["hours"][0], body["hours"][48]) == ("2027-03-11T14:00:00Z", "2027-03-13T14:00:00Z")
     assert body["cells"]
+    assert body["spacing"] == 0.25
     assert all(cell["risk"] == [0] * 48 + [3] for cell in body["cells"])
 
 

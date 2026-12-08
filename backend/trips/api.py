@@ -159,6 +159,7 @@ class CorridorView(APIView):
         return Response(
             {
                 "hours": [_iso(hour) for hour in corridor.hours],
+                "spacing": corridor.spacing,
                 "cells": [
                     {"lat": lat, "lon": lon, "risk": risk} for (lat, lon), risk in corridor.cells
                 ],
