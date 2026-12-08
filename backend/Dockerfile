@@ -7,4 +7,4 @@ COPY config config
 COPY trips trips
 USER nobody
 # One process, so the in-memory cache and rate limits are shared by all requests.
-CMD ["sh", "-c", "gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 8 --timeout 90"]
+CMD ["sh", "-c", "gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 8 --timeout 90 --no-control-socket"]
